@@ -113,9 +113,11 @@ function AddressCard({
   address,
   note,
   contact,
+  noteTarget,
 }: {
   title: string;
   address: SheetAddress | null;
+  noteTarget: string;
   note?: string;
   contact: ReactNode;
 }): JSX.Element {
@@ -125,6 +127,7 @@ function AddressCard({
     <Paper
       variant="outlined"
       aria-label={title}
+      data-note-target={noteTarget}
       sx={{ p: 2, borderRadius: 2, minWidth: 0, display: "grid", gridRow: "span 3", gridTemplateRows: "subgrid", rowGap: 1 }}
     >
       <Stack direction="row" spacing={1} alignItems="center" sx={{ color: "text.secondary" }}>
@@ -167,9 +170,10 @@ export function AddressesSection({ sheet }: { sheet: QuoteSheet }): JSX.Element 
   return (
     <SheetCard title="Addresses and Contacts" icon={<MapPinIcon size={18} />}>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0,1fr))" }, columnGap: 1.5, rowGap: 1.5 }}>
-        <AddressCard title="Bill To" address={sheet.billTo} contact={<ContactBlock role="BILLING" contact={sheet.contacts[0]} />} />
+        <AddressCard title="Bill To" noteTarget="billTo" address={sheet.billTo} contact={<ContactBlock role="BILLING" contact={sheet.contacts[0]} />} />
         <AddressCard
           title="Ship To"
+          noteTarget="shipTo"
           // Printed in full either way; a small mark says it's the bill-to address.
           address={sheet.shipToSameAsBillTo ? sheet.billTo : sheet.shipTo}
           note={sheet.shipToSameAsBillTo ? "Same as bill to" : undefined}
@@ -199,9 +203,11 @@ export function JustificationSection({ sheet }: { sheet: QuoteSheet }): JSX.Elem
   return (
     <SheetCard title="Justification" icon={<MessageSquareTextIcon size={18} />}>
       {sheet.justification ? (
-        <TextBlock>{sheet.justification}</TextBlock>
+        <div data-note-target="justification">
+          <TextBlock>{sheet.justification}</TextBlock>
+        </div>
       ) : (
-        <Typography variant="body2" color="text.disabled" sx={{ fontStyle: "italic" }}>
+        <Typography data-note-target="justification" variant="body2" color="text.disabled" sx={{ fontStyle: "italic" }}>
           None given
         </Typography>
       )}

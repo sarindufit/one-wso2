@@ -57,6 +57,8 @@ import {
 import type { ApprovalOutcome, ApprovalStep, LensRole } from "@features/sales/cado2/approvals/api/approvalTypes";
 import { decisionNote, renewalStartPoints } from "@features/sales/cado2/approvals/model/myApprovals";
 import ReviewNotes from "@features/sales/cado2/approvals/components/ReviewNotes";
+import DealReviewLine from "@features/sales/cado2/approvals/components/DealReviewLine";
+import DealReviewPanel from "@features/sales/cado2/approvals/components/DealReviewPanel";
 import DecisionCard from "@features/sales/cado2/approvals/components/DecisionCard";
 import YoursToWrite from "@features/sales/cado2/approvals/components/YoursToWrite";
 import OnBehalfPanel from "@features/sales/cado2/approvals/components/OnBehalfPanel";
@@ -95,10 +97,12 @@ const scrollToYourApproval = () =>
   document.getElementById(YOUR_APPROVAL_ANCHOR)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 /** An approver's decision on one step. */
 type Decision = { outcome: ApprovalOutcome; step: ApprovalStep } | null;
-const TABS = ["Quote", "Approvals", "Versions", "History"] as const;
+const TABS = ["Quote", "Approvals", "Versions", "History", "Deal Desk Lens"] as const;
 /** Each tab is a route: /quotes/:quoteId/<segment>. */
-const TAB_SEGMENTS: readonly Cado2QuoteTab[] = ["quote", "approvals", "versions", "history"];
+const TAB_SEGMENTS: readonly Cado2QuoteTab[] = ["quote", "approvals", "versions", "history", "lens"];
 const APPROVALS_TAB = 1;
+/** Deal Desk's only, and only while Deal Desk Lens is on; shown second. */
+const LENS_TAB = 4;
 
 /**
  * Under a lens (D129), what a note points at is marked quietly: a thin line
@@ -115,8 +119,20 @@ const noteTint = (theme: Theme) => {
     "& [data-note-state='fine']:not(tr)": { boxShadow: line(success.main) },
     "& tr[data-note-state='open'] > td:first-of-type": { boxShadow: line(error.main) },
     "& tr[data-note-state='fine'] > td:first-of-type": { boxShadow: line(success.main) },
+    "& [data-lens-place='true']": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 4, borderRadius: 0.5 },
     "& [data-note-active='true']:not(tr), & tr[data-note-active='true'] > td": { bgcolor: alpha(text.primary, 0.05) },
   };
+};
+
+/** Takes the reader to a finding's place in the quote, and marks it for a moment. A folded part shows its nearest visible parent. */
+const showPlace = (target: string) => {
+  let el = document.querySelector<HTMLElement>(`[data-note-target~="${target}"]`);
+  while (el && el.getClientRects().length === 0) el = el.parentElement;
+  if (!el) return;
+  const place = el;
+  place.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  place.dataset.lensPlace = "true";
+  window.setTimeout(() => delete place.dataset.lensPlace, 2500);
 };
 
 /** Takes the reader to a place in the quote sheet, e.g. the special terms. */
@@ -215,6 +231,14 @@ export default function QuoteDetailPage(): JSX.Element {
     jumpPending.current = false;
     scrollToYourApproval();
   }, [tab]);
+  // A finding chosen on the Deal Desk Lens tab: its place, once the Quote tab shows.
+  const placePending = useRef("");
+  useEffect(() => {
+    if (!placePending.current || tab !== 0) return;
+    const target = placePending.current;
+    placePending.current = "";
+    showPlace(target);
+  }, [tab]);
   useDocumentTitle(quote.data ? quoteLabel(quote.data.quoteNumber, shown.data?.version.accountName, shown.data?.version.opportunityName) : "Quote");
 
   const openDialog = (d: Dialog) => {
@@ -252,7 +276,11 @@ export default function QuoteDetailPage(): JSX.Element {
   const linkDialog: Dialog =
     linkUsed || viewingOlder ? null : askedAction === "recall" && can("RECALL") ? "recall" : askedAction === "revise" && can("REVISE") ? "revise" : null;
   const dialog = dialogState ?? linkDialog;
-  const counts = [null, null, q.versions.length, events.data ? events.data.length : null];
+  const counts = [null, null, q.versions.length, events.data ? events.data.length : null, null];
+  // Only Deal Desk is told that the lens is on. Anyone else with its address gets the quote.
+  const lensOn = Boolean(review.data?.dealDeskLens);
+  if (tab === LENS_TAB && !lensOn && (isDraft || !review.isPending)) return <Navigate to={cado2Paths.quote(quoteId, "quote", fromApprovals, shownParam)} replace />;
+  const tabs = lensOn ? [0, LENS_TAB, 1, 2, 3] : [0, 1, 2, 3];
   // Steps the caller may decide now; usually one.
   const actionable = (workflow.data?.steps ?? []).filter((s) => s.canAct);
   const approverRoles = me.data?.approverRoles ?? [];
@@ -518,9 +546,9 @@ export default function QuoteDetailPage(): JSX.Element {
       </Stack>
 
       <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-        <Tabs value={tab} onChange={(_, t: number) => openTab(t)} aria-label="Quote sections">
-          {TABS.map((t, i) => (
-            <Tab key={t} label={counts[i] === null ? t : `${t} (${counts[i]})`} />
+        <Tabs value={tabs.includes(tab) ? tab : false} onChange={(_, t: number) => openTab(t)} aria-label="Quote sections">
+          {tabs.map((i) => (
+            <Tab key={TABS[i]} value={i} label={counts[i] === null ? TABS[i] : `${TABS[i]} (${counts[i]})`} />
           ))}
         </Tabs>
       </Box>
@@ -623,6 +651,13 @@ export default function QuoteDetailPage(): JSX.Element {
                     ) : null}
                     {decisionCard}
                     {decisionCard && !(approvedView && lens.notes.length === 0) ? <Divider /> : null}
+                    {/* Deal Desk Lens, the AI review agent, has a tab of its own (D211); absent while it is off. */}
+                    {lens.role === "DEAL_DESK" && lensOn ? (
+                      <>
+                        <DealReviewLine quoteId={q.id} versionNumber={v.versionNumber} onOpen={() => openTab(LENS_TAB)} />
+                        <Divider />
+                      </>
+                    ) : null}
                     {approvedView ? (
                       // Approved: the notes have done their job; folded, and gone when there were none (2026-11-07).
                       lens.notes.length ? (
@@ -674,6 +709,17 @@ export default function QuoteDetailPage(): JSX.Element {
         {tab === APPROVALS_TAB ? <QuoteApprovals {...approvalProps} /> : null}
         {tab === 2 ? <VersionsTab quote={q} currency={v.currencyIsoCode ?? ""} /> : null}
         {tab === 3 ? <HistoryTab quoteId={q.id} /> : null}
+        {tab === LENS_TAB && lensOn ? (
+          <DealReviewPanel
+            key={v.versionNumber}
+            quoteId={q.id}
+            versionNumber={v.versionNumber}
+            onShow={(target) => {
+              placePending.current = target;
+              openTab(0);
+            }}
+          />
+        ) : null}
       </Box>
 
       {decision ? (

@@ -390,4 +390,6 @@ export interface ReviewLens {
 /** A version through the caller's lenses; none for a draft. */
 export interface Review {
   readonly lenses: readonly ReviewLens[];
+  /** Deal Desk Lens, the AI review agent, is on and the caller is on Deal Desk. */
+  readonly dealDeskLens?: boolean;
 }

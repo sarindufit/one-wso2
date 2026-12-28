@@ -63,6 +63,22 @@ vi.mock("@features/sales/cado2/approvals/api/useApprovalApi", () => ({
 }));
 
 const me = { data: { sub: "s", email: "approver@wso2.com", roles: [] as string[], approverRoles: ["DEAL_DESK"] as string[] } };
+// Deal Desk Lens: only asked for when `review` says it is on.
+const dealReview = {
+  data: {
+    status: "DONE", score: 96, checksRan: 10, checksTotal: 10, checks: [], canRun: true, finishedAt: null,
+    findings: [{ key: "J.1", check: "DISCOUNT_JUSTIFICATION", source: "AI", status: "NEEDS_VERIFICATION", title: "No commercial reason", reason: "None is given.",
+      followUp: "Why 18%?", target: "justification", pointsLost: 4, evidence: [], helpful: null }],
+  },
+  error: null, isPending: false, refetch: vi.fn(),
+};
+vi.mock("@features/sales/cado2/approvals/api/useDealReview", async (actual) => ({
+  ...(await actual<typeof import("@features/sales/cado2/approvals/api/useDealReview")>()),
+  useDealReview: () => dealReview,
+  useRunDealReview: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+  useDealReviewFeedback: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+}));
+
 vi.mock("@features/sales/cado2/api/useCado2Me", async (actual) => ({
   ...(await actual<typeof import("@features/sales/cado2/api/useCado2Me")>()),
   useCado2Me: () => me,
@@ -1176,6 +1192,41 @@ describe("QuoteDetailPage — lenses", () => {
     expect(screen.getByRole("region", { name: "Deal Desk approval: Approved" })).toHaveTextContent("By arjun@wso2.com");
     expect(screen.getByRole("article", { name: "18% discount" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your decision as CFO" })).toBeNull();
+  });
+
+  // D211: the AI review has a tab of its own, for Deal Desk, only while it is on.
+  it("gives Deal Desk Lens a tab and one line in the approval card, and shows a finding's place in the quote", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.fn();
+    const rects = vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    const scrollBefore = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scroll(this.dataset.noteTarget);
+    };
+    try {
+      workflow.data = { status: "IN_PROGRESS", createdAt: "2026-10-06T09:00:00Z", completedAt: null, steps: [step("DEAL_DESK", 11, { status: "PENDING", canAct: true })] };
+      deskLens([]);
+      review.data = { ...(review.data as Review), dealDeskLens: true };
+      show({ ...submitted.quote, actions: [] }, allMapped);
+      const sections = within(screen.getByRole("tablist", { name: "Quote sections" }));
+      expect(sections.getAllByRole("tab").map((t) => t.textContent?.replace(/ \(.*/, ""))).toEqual(["Quote", "Deal Desk Lens", "Approvals", "Versions", "History"]);
+
+      await user.click(within(screen.getByRole("region", { name: "Approval" })).getByRole("button", { name: /Deal Desk Lens/ }));
+      expect(sections.getByRole("tab", { name: "Deal Desk Lens" })).toHaveAttribute("aria-selected", "true");
+      await user.click(screen.getByRole("button", { name: "No commercial reason" }));
+      expect(sections.getByRole("tab", { name: "Quote" })).toHaveAttribute("aria-selected", "true");
+      expect(scroll).toHaveBeenCalledWith("justification");
+    } finally {
+      rects.mockRestore();
+      HTMLElement.prototype.scrollIntoView = scrollBefore;
+    }
+  });
+
+  it("has no Deal Desk Lens tab while it is off, and sends its address to the quote", () => {
+    deskLens([]);
+    showAt("/sales/quickquote/quotes/7/lens", { ...submitted.quote, actions: [] }, allMapped);
+    expect(screen.queryByRole("tab", { name: "Deal Desk Lens" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Quote" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("says in the notes panel that a standard quote needs only Deal Desk", () => {

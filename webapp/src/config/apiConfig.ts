@@ -2799,6 +2799,13 @@ export const cado2ServiceUrls = {
   // Deal Desk and Legal lenses (D129, D140).
   review: (quoteId: number, versionNumber: number): string =>
     `${cado2BackendUrl}/quotes/${quoteId}/versions/${versionNumber}/review`,
+  // Deal Desk Lens, the AI review agent (Deal Desk only).
+  dealReview: (quoteId: number, versionNumber: number): string =>
+    `${cado2BackendUrl}/quotes/${quoteId}/versions/${versionNumber}/deal-review`,
+  dealReviewRun: (quoteId: number, versionNumber: number): string =>
+    `${cado2BackendUrl}/quotes/${quoteId}/versions/${versionNumber}/deal-review/run`,
+  dealReviewFeedback: (quoteId: number, versionNumber: number): string =>
+    `${cado2BackendUrl}/quotes/${quoteId}/versions/${versionNumber}/deal-review/feedback`,
   // The Deal Desk board, a column at a time (D130).
   deskColumn: (column: string, query: string): string => `${cado2BackendUrl}/desk/columns/${column}${query ? `?${query}` : ""}`,
   // Supporting documents (DGD-10): the Admin's library of PDFs, and what a

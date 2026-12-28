@@ -43,7 +43,7 @@ export type Cado2AdminSection =
 export type Cado2InsightsTab = "operations" | "report";
 
 /** The quote page's tabs, each its own route. */
-export type Cado2QuoteTab = "quote" | "approvals" | "versions" | "history";
+export type Cado2QuoteTab = "quote" | "approvals" | "versions" | "history" | "lens";
 
 export const cado2Paths = {
   home: CADO2_PATH,

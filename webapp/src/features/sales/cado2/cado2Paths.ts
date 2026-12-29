@@ -79,6 +79,8 @@ export const cado2Paths = {
   approvals: `${CADO2_PATH}/approvals`,
   /** The Deal Desk board (D130). */
   desk: `${CADO2_PATH}/desk`,
+  /** Deal Desk Lens's reports on why quotes were returned; "" is the latest. */
+  deskLens: (quarter = ""): string => `${CADO2_PATH}/desk/lens${quarter ? `?quarter=${quarter}` : ""}`,
   /** Insights, on one of its tabs; `search` keeps a report's filters (D106). */
   insights: (tab: Cado2InsightsTab = "operations", search = ""): string =>
     `${CADO2_PATH}/insights/${tab}${search ? `?${search}` : ""}`,

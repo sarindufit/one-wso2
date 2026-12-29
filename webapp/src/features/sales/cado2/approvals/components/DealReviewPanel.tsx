@@ -15,7 +15,7 @@
 // under the License.
 
 import { useCallback, useState, type JSX, type ReactNode } from "react";
-import { Alert, alpha, Box, Button, Chip, CircularProgress, Collapse, IconButton, Link, Paper, Stack, TextField, Tooltip, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Chip, CircularProgress, Collapse, IconButton, Link, Paper, Stack, TextField, Tooltip, Typography } from "@wso2/oxygen-ui";
 import { CheckIcon, CopyIcon, ThumbsDownIcon, ThumbsUpIcon } from "@wso2/oxygen-ui-icons-react";
 import {
   reviewInProgress,
@@ -28,6 +28,7 @@ import {
 } from "@features/sales/cado2/approvals/api/useDealReview";
 import { questionsText, reviewHeadline, reviewQuestions } from "@features/sales/cado2/approvals/model/dealReview";
 import DealReviewAtWork from "@features/sales/cado2/approvals/components/DealReviewAtWork";
+import NumberBadge from "@features/sales/cado2/approvals/components/NumberBadge";
 import { useCado2Toast } from "@features/sales/cado2/components/toast/toastContext";
 import { formatDateTime } from "@features/sales/cado2/quotes/form/draftForm";
 
@@ -201,28 +202,6 @@ function Result({
   );
 }
 
-function Number({ children }: { readonly children: number }): JSX.Element {
-  return (
-    <Box
-      component="span"
-      sx={(theme) => ({
-        width: 26,
-        height: 26,
-        flexShrink: 0,
-        borderRadius: "50%",
-        display: "grid",
-        placeItems: "center",
-        fontSize: 13,
-        fontWeight: 700,
-        color: "primary.main",
-        bgcolor: alpha(theme.palette.primary.main, 0.1),
-      })}
-    >
-      {children}
-    </Box>
-  );
-}
-
 /** The account manager's questions on their own, to paste into an email or a chat. */
 function Questions({ questions }: { readonly questions: readonly { number: number; text: string }[] }): JSX.Element {
   const [copied, setCopied] = useState<"" | "yes" | "failed">("");
@@ -244,7 +223,7 @@ function Questions({ questions }: { readonly questions: readonly { number: numbe
         <Stack component="ul" spacing={1.5} sx={{ listStyle: "none", m: 0, my: 2, p: 0 }}>
           {questions.map((q) => (
             <Stack component="li" key={q.number} direction="row" spacing={1.5}>
-              <Number>{q.number}</Number>
+              <NumberBadge>{q.number}</NumberBadge>
               <Typography variant="body2" sx={{ pt: 0.375, overflowWrap: "anywhere" }}>
                 {q.text}
               </Typography>
@@ -280,7 +259,7 @@ function Finding({
   const [based, setBased] = useState(false);
   return (
     <Stack component="li" aria-label={f.title} direction="row" spacing={1.75} sx={{ py: 1.75, borderTop: 1, borderColor: "divider" }}>
-      <Number>{number}</Number>
+      <NumberBadge>{number}</NumberBadge>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack direction="row" spacing={1.5} justifyContent="space-between" alignItems="baseline">
           {f.target ? (

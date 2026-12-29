@@ -2808,6 +2808,12 @@ export const cado2ServiceUrls = {
     `${cado2BackendUrl}/quotes/${quoteId}/versions/${versionNumber}/deal-review/feedback`,
   // The Deal Desk board, a column at a time (D130).
   deskColumn: (column: string, query: string): string => `${cado2BackendUrl}/desk/columns/${column}${query ? `?${query}` : ""}`,
+  // Whether Deal Desk Lens is on (Deal Desk only).
+  deskLens: `${cado2BackendUrl}/desk/lens`,
+  // Deal Desk Lens: why quotes were returned, a report a quarter (Deal Desk only).
+  returnsReports: (quarter: string): string =>
+    `${cado2BackendUrl}/desk/lens/reports${quarter ? `?${new URLSearchParams({ quarter })}` : ""}`,
+  returnsReportRun: (quarter: string): string => `${cado2BackendUrl}/desk/lens/reports/${encodeURIComponent(quarter)}/run`,
   // Supporting documents (DGD-10): the Admin's library of PDFs, and what a
   // quote adds after its order form.
   supportingDocuments: `${cado2BackendUrl}/supporting-documents`,

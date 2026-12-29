@@ -16,15 +16,22 @@
 
 import { useEffect, useState, type JSX } from "react";
 import { alpha, Box, Typography, useTheme } from "@wso2/oxygen-ui";
-import type { DealReviewStep } from "@features/sales/cado2/approvals/api/useDealReview";
 
-type Place = DealReviewStep["step"];
-const LEFT: readonly (readonly [Place, string])[] = [
+/** One thing a run did; `detail` is what came of it. */
+export interface AtWorkStep {
+  readonly step: string;
+  readonly text: string;
+  readonly detail: string;
+}
+type Place = string;
+/** What the agent works on: a step's code and its label. */
+export type AtWorkPlaces = readonly (readonly [Place, string])[];
+const LEFT: AtWorkPlaces = [
   ["QUOTE", "This quote"],
   ["SALESFORCE", "Salesforce"],
   ["TEXTS", "Justification and terms"],
 ];
-const RIGHT: readonly (readonly [Place, string])[] = [
+const RIGHT: AtWorkPlaces = [
   ["SIMILAR", "Similar deals"],
   ["CUSTOMER", "Customer history"],
   ["RETURNS", "Earlier returns"],
@@ -35,6 +42,8 @@ const STEP_MS = 900;
 const CATCH_UP_MS = 450;
 const WRITING_MS = 700;
 
+const nothingLeft = () => {};
+
 const stillWhenAsked = { "@media (prefers-reduced-motion: reduce)": { animation: "none", transition: "none" } };
 
 /**
@@ -44,13 +53,22 @@ const stillWhenAsked = { "@media (prefers-reduced-motion: reduce)": { animation:
  */
 export default function DealReviewAtWork({
   steps,
-  finished,
-  onDone,
+  finished = false,
+  onDone = nothingLeft,
+  left = LEFT,
+  right = RIGHT,
+  note = "You can keep working on the quote. The review carries on.",
+  live = false,
 }: {
-  readonly steps: readonly DealReviewStep[];
+  readonly steps: readonly AtWorkStep[];
   /** The review is ready: play what is left, then call onDone. */
-  readonly finished: boolean;
-  readonly onDone: () => void;
+  readonly finished?: boolean;
+  readonly onDone?: () => void;
+  readonly left?: AtWorkPlaces;
+  readonly right?: AtWorkPlaces;
+  readonly note?: string;
+  /** A step lasts as long as its work, so it stays lit, with its detail, until the next one. */
+  readonly live?: boolean;
 }): JSX.Element {
   // The step shown; steps.length is "writing it up".
   const [at, setAt] = useState(-1);
@@ -76,10 +94,10 @@ export default function DealReviewAtWork({
 
   const now = steps[at];
   // Between lookups the AI is thinking, and nothing is being read.
-  const thinking = !writing && at >= 0 && at === last && restedAt === at && now?.step !== "TEXTS";
+  const thinking = !live && !writing && at >= 0 && at === last && restedAt === at && now?.step !== "TEXTS";
   const active = thinking || writing ? null : (now?.step ?? null);
   const headline = writing ? "Writing up what needs attention" : thinking ? "Weighing up what it found" : (now?.text ?? "Starting the review");
-  const seen = new Map(steps.slice(0, active ? at : at + 1).map((s) => [s.step, s.detail]));
+  const seen = new Map(steps.slice(0, active && !live ? at : at + 1).map((s) => [s.step, s.detail]));
   const state = (p: Place) => (p === active ? "active" : seen.has(p) ? "seen" : "idle");
 
   return (
@@ -95,14 +113,14 @@ export default function DealReviewAtWork({
           my: 3,
         }}
       >
-        <Places places={LEFT} state={state} detail={(p) => seen.get(p) ?? ""} />
-        <Wires places={LEFT} state={state} />
+        <Places places={left} state={state} detail={(p) => seen.get(p) ?? ""} />
+        <Wires places={left} state={state} />
         <Agent />
-        <Wires places={RIGHT} state={state} mirrored />
-        <Places places={RIGHT} state={state} detail={(p) => seen.get(p) ?? ""} />
+        <Wires places={right} state={state} mirrored />
+        <Places places={right} state={state} detail={(p) => seen.get(p) ?? ""} />
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-        You can keep working on the quote. The review carries on.
+        {note}
       </Typography>
     </Box>
   );
@@ -115,7 +133,7 @@ function Places({
   state,
   detail,
 }: {
-  readonly places: readonly (readonly [Place, string])[];
+  readonly places: AtWorkPlaces;
   readonly state: (p: Place) => State;
   readonly detail: (p: Place) => string;
 }): JSX.Element {
@@ -154,13 +172,13 @@ function Places({
   );
 }
 
-/** Three lines from the places to the agent; the active one moves towards it. */
+/** Lines from the places to the agent; the active one moves towards it. */
 function Wires({
   places,
   state,
   mirrored = false,
 }: {
-  readonly places: readonly (readonly [Place, string])[];
+  readonly places: AtWorkPlaces;
   readonly state: (p: Place) => State;
   readonly mirrored?: boolean;
 }): JSX.Element {
@@ -169,7 +187,7 @@ function Wires({
     <Box
       component="svg"
       aria-hidden
-      viewBox="0 0 100 300"
+      viewBox={`0 0 100 ${places.length * 100}`}
       preserveAspectRatio="none"
       sx={{
         width: "100%",
@@ -185,7 +203,7 @@ function Wires({
           <path
             key={p}
             data-state={s}
-            d={`M0 ${50 + i * 100}C50 ${50 + i * 100} 50 150 100 150`}
+            d={`M0 ${50 + i * 100}C50 ${50 + i * 100} 50 ${places.length * 50} 100 ${places.length * 50}`}
             fill="none"
             stroke={s === "idle" ? palette.divider : palette.primary.main}
             strokeOpacity={s === "seen" ? 0.45 : 1}

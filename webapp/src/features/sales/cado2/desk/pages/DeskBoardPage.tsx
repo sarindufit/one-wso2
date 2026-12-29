@@ -14,10 +14,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useState, type JSX } from "react";
-import { Box, Stack, Typography } from "@wso2/oxygen-ui";
+import { useState, type JSX, type ReactNode } from "react";
+import { Box, Stack } from "@wso2/oxygen-ui";
 import { useDocumentTitle } from "@hooks/useDocumentTitle";
 import DeskFilterBar from "../components/DeskFilterBar";
+import DeskHeader from "../components/DeskHeader";
 import DeskLane from "../components/DeskLane";
 import DeskList from "../components/DeskList";
 import { COLUMNS, filterQuery, NO_FILTERS, type DeskFilters } from "../utils/deskBoard";
@@ -28,7 +29,7 @@ import type { DeskColumnKey } from "../api/deskTypes";
  * Deal Desk next. Filters on top narrow every column; each column has its own
  * sort and quick filter, and opens as a paged list for hundreds.
  */
-export default function DeskBoardPage(): JSX.Element {
+export default function DeskBoardPage({ tabs }: { readonly tabs?: ReactNode }): JSX.Element {
   useDocumentTitle("Deal Desk");
   const [filters, setFilters] = useState<DeskFilters>(NO_FILTERS);
   const [list, setList] = useState<{ column: DeskColumnKey; sort: string; quick: string } | null>(null);
@@ -37,14 +38,8 @@ export default function DeskBoardPage(): JSX.Element {
 
   return (
     <Stack spacing={2.5} sx={{ minWidth: 0 }}>
-      <Box>
-        <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
-          Deal Desk
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Every quote in flight, by what it needs from Deal Desk next.
-        </Typography>
-      </Box>
+      <DeskHeader />
+      {tabs}
       <DeskFilterBar filters={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} />
       {list && listSpec ? (
         <DeskList key={`${list.column}-${list.quick}`} spec={listSpec} filterQuery={query} initialSort={list.sort} quick={list.quick} onBack={() => setList(null)} />

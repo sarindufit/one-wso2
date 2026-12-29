@@ -15,7 +15,8 @@
 // under the License.
 
 import { useEffect, useState, type JSX } from "react";
-import { alpha, Box, Typography, useTheme } from "@wso2/oxygen-ui";
+import { Box, Stack, Typography } from "@wso2/oxygen-ui";
+import { CheckIcon } from "@wso2/oxygen-ui-icons-react";
 
 /** One thing a run did; `detail` is what came of it. */
 export interface AtWorkStep {
@@ -24,15 +25,13 @@ export interface AtWorkStep {
   readonly detail: string;
 }
 type Place = string;
-/** What the agent works on: a step's code and its label. */
+/** What the agent works on, in the usual order: a step's code and its label. */
 export type AtWorkPlaces = readonly (readonly [Place, string])[];
-const LEFT: AtWorkPlaces = [
+const PLACES: AtWorkPlaces = [
   ["QUOTE", "This quote"],
   ["SALESFORCE", "Salesforce"],
-  ["TEXTS", "Justification and terms"],
-];
-const RIGHT: AtWorkPlaces = [
   ["SIMILAR", "Similar deals"],
+  ["TEXTS", "Justification and terms"],
   ["CUSTOMER", "Customer history"],
   ["RETURNS", "Earlier returns"],
 ];
@@ -44,19 +43,16 @@ const WRITING_MS = 700;
 
 const nothingLeft = () => {};
 
-const stillWhenAsked = { "@media (prefers-reduced-motion: reduce)": { animation: "none", transition: "none" } };
-
 /**
- * Deal Desk Lens at work: the agent in the middle, joined to what it reads.
- * It plays the steps the backend recorded, one after another, so a place
- * lights up only if the agent really went there.
+ * Deal Desk Lens at work: the step it is on, and a small list of what it
+ * reads. It plays the steps the backend recorded, one after another, so a
+ * place is ticked only if the agent really went there.
  */
 export default function DealReviewAtWork({
   steps,
   finished = false,
   onDone = nothingLeft,
-  left = LEFT,
-  right = RIGHT,
+  places = PLACES,
   note = "You can keep working on the quote. The review carries on.",
   live = false,
 }: {
@@ -64,10 +60,9 @@ export default function DealReviewAtWork({
   /** The review is ready: play what is left, then call onDone. */
   readonly finished?: boolean;
   readonly onDone?: () => void;
-  readonly left?: AtWorkPlaces;
-  readonly right?: AtWorkPlaces;
+  readonly places?: AtWorkPlaces;
   readonly note?: string;
-  /** A step lasts as long as its work, so it stays lit, with its detail, until the next one. */
+  /** A step lasts as long as its work, so it stays the current one, with its detail, until the next one. */
   readonly live?: boolean;
 }): JSX.Element {
   // The step shown; steps.length is "writing it up".
@@ -102,149 +97,99 @@ export default function DealReviewAtWork({
 
   return (
     <Box>
-      <Typography role="status" variant="h6" component="p" sx={{ textAlign: "center", minHeight: 32 }}>
-        {headline}
-      </Typography>
+      <Stack direction="row" spacing={1.5} alignItems="center">
+        <Lens />
+        <div>
+          <Typography role="status" variant="h6" component="p">
+            {headline}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {note}
+          </Typography>
+        </div>
+      </Stack>
       <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "minmax(0,1fr) 20px 72px 20px minmax(0,1fr)", md: "minmax(0,1fr) 64px 168px 64px minmax(0,1fr)" },
-          alignItems: "center",
-          my: 3,
-        }}
+        component="ul"
+        sx={{ listStyle: "none", m: 0, mt: 2, p: 0, display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "repeat(2, minmax(0,1fr))" }, columnGap: 4, rowGap: 1 }}
       >
-        <Places places={left} state={state} detail={(p) => seen.get(p) ?? ""} />
-        <Wires places={left} state={state} />
-        <Agent />
-        <Wires places={right} state={state} mirrored />
-        <Places places={right} state={state} detail={(p) => seen.get(p) ?? ""} />
+        {places.map(([p, label]) => {
+          const s = state(p);
+          return (
+            <Box
+              component="li"
+              key={p}
+              data-state={s}
+              sx={{ display: "grid", gridTemplateColumns: "18px auto minmax(0,1fr)", gap: 1, alignItems: "center", color: s === "idle" ? "text.secondary" : "text.primary" }}
+            >
+              <Mark state={s} />
+              <Typography variant="body2" component="span" sx={{ fontWeight: s === "active" ? 600 : 400 }}>
+                {label}
+              </Typography>
+              <Typography variant="caption" component="span" color="text.secondary" sx={{ textAlign: "right" }}>
+                {seen.get(p) ?? ""}
+              </Typography>
+            </Box>
+          );
+        })}
       </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-        {note}
-      </Typography>
     </Box>
   );
 }
 
 type State = "active" | "seen" | "idle";
 
-function Places({
-  places,
-  state,
-  detail,
-}: {
-  readonly places: AtWorkPlaces;
-  readonly state: (p: Place) => State;
-  readonly detail: (p: Place) => string;
-}): JSX.Element {
+/** A tick for what was read, a turning arc for what is being read, a dot for the rest. */
+function Mark({ state }: { readonly state: State }): JSX.Element {
   return (
-    // Rows of one height, so the wires meet each place at its middle.
-    <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridAutoRows: "1fr", height: "100%" }}>
-      {places.map(([p, label]) => {
-        const s = state(p);
-        return (
-          <Box component="li" key={p} sx={{ py: 0.75, display: "grid" }}>
-            <Box
-              data-state={s}
-              sx={(theme) => ({
-                border: 1,
-                borderColor: s === "active" ? "primary.main" : "divider",
-                bgcolor: s === "active" ? alpha(theme.palette.primary.main, 0.1) : "background.paper",
-                opacity: s === "idle" ? 0.6 : 1,
-                borderRadius: 1.5,
-                px: { xs: 1, md: 1.75 },
-                py: 1,
-                transition: "background-color .3s, border-color .3s, opacity .3s",
-                ...stillWhenAsked,
-              })}
-            >
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {label}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", minHeight: 20 }}>
-                {detail(p)}
-              </Typography>
-            </Box>
-          </Box>
-        );
-      })}
+    <Box component="span" aria-hidden sx={{ width: 18, height: 18, display: "grid", placeItems: "center", color: "primary.main" }}>
+      {state === "seen" ? (
+        <CheckIcon size={16} />
+      ) : (
+        <Box
+          component="span"
+          sx={
+            state === "active"
+              ? {
+                  width: 14,
+                  height: 14,
+                  borderRadius: "50%",
+                  border: 2,
+                  borderColor: "transparent",
+                  borderTopColor: "primary.main",
+                  "@keyframes dealReviewTurn": { to: { transform: "rotate(360deg)" } },
+                  animation: "dealReviewTurn 1s linear infinite",
+                  // Standing still it is a ring, so it still differs from the dot.
+                  "@media (prefers-reduced-motion: reduce)": { animation: "none", borderColor: "primary.main" },
+                }
+              : { width: 5, height: 5, borderRadius: "50%", bgcolor: "text.disabled" }
+          }
+        />
+      )}
     </Box>
   );
 }
 
-/** Lines from the places to the agent; the active one moves towards it. */
-function Wires({
-  places,
-  state,
-  mirrored = false,
-}: {
-  readonly places: AtWorkPlaces;
-  readonly state: (p: Place) => State;
-  readonly mirrored?: boolean;
-}): JSX.Element {
-  const { palette } = useTheme();
+/** A small lens that looks around while it works. */
+function Lens(): JSX.Element {
   return (
     <Box
       component="svg"
       aria-hidden
-      viewBox={`0 0 100 ${places.length * 100}`}
-      preserveAspectRatio="none"
+      viewBox="18 16 66 66"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
       sx={{
-        width: "100%",
-        height: "100%",
-        transform: mirrored ? "scaleX(-1)" : undefined,
-        "@keyframes dealReviewFlow": { to: { strokeDashoffset: -14 } },
-        "& path[data-state='active']": { animation: "dealReviewFlow .7s linear infinite", ...stillWhenAsked },
+        width: 28,
+        flexShrink: 0,
+        color: "primary.main",
+        "@keyframes dealReviewLook": { "0%, 100%": { transform: "translateX(-5px)" }, "50%": { transform: "translateX(5px)" } },
+        "& .eye": { animation: "dealReviewLook 2.6s ease-in-out infinite", "@media (prefers-reduced-motion: reduce)": { animation: "none" } },
       }}
     >
-      {places.map(([p], i) => {
-        const s = state(p);
-        return (
-          <path
-            key={p}
-            data-state={s}
-            d={`M0 ${50 + i * 100}C50 ${50 + i * 100} 50 ${places.length * 50} 100 ${places.length * 50}`}
-            fill="none"
-            stroke={s === "idle" ? palette.divider : palette.primary.main}
-            strokeOpacity={s === "seen" ? 0.45 : 1}
-            strokeWidth={s === "active" ? 3 : 2}
-            strokeDasharray={s === "active" ? "3 11" : undefined}
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        );
-      })}
-    </Box>
-  );
-}
-
-/** The agent: a lens that looks around while it works. */
-function Agent(): JSX.Element {
-  const { palette } = useTheme();
-  const main = palette.primary.main;
-  return (
-    <Box sx={{ aspectRatio: "1", borderRadius: "50%", bgcolor: alpha(main, 0.1), display: "grid", placeItems: "center" }}>
-      <Box
-        component="svg"
-        aria-hidden
-        viewBox="0 0 100 100"
-        fill="none"
-        stroke={main}
-        strokeLinecap="round"
-        sx={{
-          width: "64%",
-          "@keyframes dealReviewTurn": { to: { transform: "rotate(360deg)" } },
-          "@keyframes dealReviewLook": { "0%, 100%": { transform: "translateX(-5px)" }, "50%": { transform: "translateX(5px)" } },
-          "& .ring": { transformOrigin: "50px 50px", animation: "dealReviewTurn 2.4s linear infinite", ...stillWhenAsked },
-          "& .eye": { animation: "dealReviewLook 3.2s ease-in-out infinite", ...stillWhenAsked },
-        }}
-      >
-        <circle cx="50" cy="50" r="46" strokeWidth="3" strokeOpacity=".2" />
-        <path className="ring" d="M50 4a46 46 0 0 1 46 46" strokeWidth="3" />
-        <circle cx="46" cy="45" r="21" strokeWidth="5" />
-        <path d="M62 61 76 75" strokeWidth="8" />
-        <circle className="eye" cx="46" cy="45" r="7" fill={main} stroke="none" />
-      </Box>
+      <circle cx="46" cy="45" r="21" strokeWidth="7" />
+      <path d="M62 61 76 75" strokeWidth="10" />
+      <circle className="eye" cx="46" cy="45" r="7" fill="currentColor" stroke="none" />
     </Box>
   );
 }

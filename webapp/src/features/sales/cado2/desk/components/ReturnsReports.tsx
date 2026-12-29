@@ -34,11 +34,9 @@ import {
 } from "../api/useReturnsReports";
 import { adviceText, periodLabel, quarterLabel, reportText, returns } from "../utils/returnsReport";
 
-const LEFT: AtWorkPlaces = [
+const PLACES: AtWorkPlaces = [
   ["RETURNED", "Returned quotes"],
   ["REASONS", "Approvers' reasons"],
-];
-const RIGHT: AtWorkPlaces = [
   ["ISSUES", "Common issues"],
   ["ADVICE", "Advice"],
 ];
@@ -175,8 +173,7 @@ function Body({ report: r }: { readonly report: ReturnsReport }): JSX.Element {
         <DealReviewAtWork
           key={r.progress[0]?.step === "WAITING" ? "waiting" : "running"}
           steps={r.progress}
-          left={LEFT}
-          right={RIGHT}
+          places={PLACES}
           live
           note="You can leave this page. The report will be here when it is ready."
         />

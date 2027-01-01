@@ -15,26 +15,20 @@
 // under the License.
 
 import type { JSX } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Alert, Button, Skeleton, Stack, Tab, Tabs } from "@wso2/oxygen-ui";
 import { useDocumentTitle } from "@hooks/useDocumentTitle";
 import { cado2Paths } from "@features/sales/cado2/cado2Paths";
-import { useDeskLens, useReturnsReports } from "../api/useReturnsReports";
+import { useReturnsReports } from "../api/useReturnsReports";
 import DeskHeader from "../components/DeskHeader";
 import ReturnsReports from "../components/ReturnsReports";
 import DeskBoardPage from "./DeskBoardPage";
 
 type DeskTab = "board" | "lens";
 
-/** Deal Desk's page: the board and, where Deal Desk Lens is on, its reports. */
+/** Deal Desk's page: the board and Deal Desk Lens's reports. */
 export default function DeskPage({ tab }: { readonly tab: DeskTab }): JSX.Element {
-  return tab === "lens" ? <LensTab /> : <BoardTab />;
-}
-
-/** The board never waits for Deal Desk Lens, or fails with it. */
-function BoardTab(): JSX.Element {
-  const lens = useDeskLens();
-  return <DeskBoardPage tabs={lens.data?.enabled ? <DeskTabs tab="board" /> : null} />;
+  return tab === "lens" ? <LensTab /> : <DeskBoardPage tabs={<DeskTabs tab="board" />} />;
 }
 
 function LensTab(): JSX.Element {
@@ -42,7 +36,6 @@ function LensTab(): JSX.Element {
   const [params] = useSearchParams();
   const quarter = params.get("quarter") ?? "";
   const reports = useReturnsReports(quarter);
-  if (reports.data && !reports.data.enabled) return <Navigate to={cado2Paths.desk} replace />;
   return (
     <Stack spacing={2.5} sx={{ minWidth: 0 }}>
       <DeskHeader />

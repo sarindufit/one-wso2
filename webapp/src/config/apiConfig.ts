@@ -2719,6 +2719,7 @@ export const cado2ServiceUrls = {
   // Approval reminders (D208) and who holds each approval role, per region (D209; Admin).
   adminApprovalReminders: `${cado2BackendUrl}/admin/approval-reminders`,
   adminApprovers: `${cado2BackendUrl}/admin/approvers`,
+  adminDealDeskLens: `${cado2BackendUrl}/admin/deal-desk-lens`,
   // Insights (D106): Deal Desk and above, Admins.
   insightsApprovalOperations: `${cado2BackendUrl}/insights/approval-operations`,
   insightsQuotes: `${cado2BackendUrl}/insights/quotes`,
@@ -2808,8 +2809,6 @@ export const cado2ServiceUrls = {
     `${cado2BackendUrl}/quotes/${quoteId}/versions/${versionNumber}/deal-review/feedback`,
   // The Deal Desk board, a column at a time (D130).
   deskColumn: (column: string, query: string): string => `${cado2BackendUrl}/desk/columns/${column}${query ? `?${query}` : ""}`,
-  // Whether Deal Desk Lens is on (Deal Desk only).
-  deskLens: `${cado2BackendUrl}/desk/lens`,
   // Deal Desk Lens: why quotes were returned, a report a quarter (Deal Desk only).
   returnsReports: (quarter: string): string =>
     `${cado2BackendUrl}/desk/lens/reports${quarter ? `?${new URLSearchParams({ quarter })}` : ""}`,

@@ -20,6 +20,7 @@ import { Alert, Box, Button, ButtonBase, Chip, Link, Paper, Skeleton, Stack, Typ
 import { CheckIcon, CopyIcon } from "@wso2/oxygen-ui-icons-react";
 import { cado2Paths } from "@features/sales/cado2/cado2Paths";
 import DealReviewAtWork, { type AtWorkPlaces } from "@features/sales/cado2/approvals/components/DealReviewAtWork";
+import LensUnavailable from "@features/sales/cado2/approvals/components/LensUnavailable";
 import NumberBadge from "@features/sales/cado2/approvals/components/NumberBadge";
 import { roleLabel } from "@features/sales/cado2/approvals/model/approvalText";
 import { formatDateTime } from "@features/sales/cado2/quotes/form/draftForm";
@@ -84,11 +85,18 @@ export default function ReturnsReports({
           Deal Desk Lens reads the approvers&apos; reasons every quarter. It can be wrong: check the quotes.
         </Typography>
       </div>
+      {data.unavailable ? (
+        <LensUnavailable reason={data.unavailable}>
+          {data.reports.length ? "No new reports are made. Earlier ones are below." : "No reports are made."}
+        </LensUnavailable>
+      ) : null}
       {run.error ? <Alert severity="error">The report couldn&apos;t be started. {run.error.message}</Alert> : null}
       {data.reports.length === 0 ? (
-        <Card>
-          <Typography>There is no report yet. The first is made when a quarter with submitted quotes has ended.</Typography>
-        </Card>
+        data.unavailable ? null : (
+          <Card>
+            <Typography>There is no report yet. The first is made when a quarter with submitted quotes has ended.</Typography>
+          </Card>
+        )
       ) : (
         <Box sx={{ display: "grid", gap: 2.5, alignItems: "start", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "270px minmax(0,1fr)" } }}>
           <Paper component="nav" aria-label="Reports" variant="outlined" sx={{ borderRadius: 2, p: 1.25, pt: 2 }}>
@@ -97,13 +105,19 @@ export default function ReturnsReports({
             </Typography>
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
               {data.reports.map((r) => (
-                <ListItem key={r.quarter} item={r} selected={r.quarter === selected} starting={run.isPending} onRun={() => start(r.quarter)} />
+                <ListItem
+                  key={r.quarter}
+                  item={r}
+                  selected={r.quarter === selected}
+                  starting={run.isPending}
+                  onRun={data.unavailable ? undefined : () => start(r.quarter)}
+                />
               ))}
             </Box>
           </Paper>
           <Stack spacing={2.5} sx={{ minWidth: 0 }}>
             {shown ? (
-              <Body key={shown.quarter} report={shown} />
+              <Body key={shown.quarter} report={shown} canRun={!data.unavailable} />
             ) : failed ? (
               <Alert severity="error">This report couldn&apos;t be loaded.</Alert>
             ) : (
@@ -125,7 +139,8 @@ function ListItem({
   readonly item: ReturnsReportItem;
   readonly selected: boolean;
   readonly starting: boolean;
-  readonly onRun: () => void;
+  /** Absent while Deal Desk Lens isn't at work. */
+  readonly onRun?: () => void;
 }): JSX.Element {
   const status = STATUS[item.status];
   const name = quarterLabel(item.quarter);
@@ -153,7 +168,7 @@ function ListItem({
           {item.returned === null ? "" : ` · ${item.returned} returned`}
         </Typography>
       </ButtonBase>
-      {item.status === "FAILED" ? (
+      {item.status === "FAILED" && onRun ? (
         <Box sx={{ px: 1.25, pb: 1.25 }}>
           <Button fullWidth size="small" variant="outlined" aria-label={`Run the ${name} report now`} disabled={starting} onClick={onRun}>
             Run it now
@@ -164,7 +179,7 @@ function ListItem({
   );
 }
 
-function Body({ report: r }: { readonly report: ReturnsReport }): JSX.Element {
+function Body({ report: r, canRun }: { readonly report: ReturnsReport; readonly canRun: boolean }): JSX.Element {
   const name = quarterLabel(r.quarter);
   if (r.status === "RUNNING") {
     return (
@@ -187,8 +202,8 @@ function Body({ report: r }: { readonly report: ReturnsReport }): JSX.Element {
           The {name} report couldn&apos;t be created
         </Typography>
         <Typography sx={{ mt: 1 }}>
-          {r.runBy ? `${r.runBy} ran it` : "It ran automatically"} on {formatDateTime(r.startedAt)} and it failed, as did 3 retries. Use Run it now in
-          the list. Once it succeeds, it can&apos;t be run again.
+          {r.runBy ? `${r.runBy} ran it` : "It ran automatically"} on {formatDateTime(r.startedAt)} and it failed, as did 3 retries.
+          {canRun ? " Use Run it now in the list. Once it succeeds, it can't be run again." : ""}
         </Typography>
       </Card>
     );

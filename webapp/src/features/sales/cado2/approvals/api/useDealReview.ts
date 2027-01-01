@@ -15,7 +15,7 @@
 // under the License.
 
 // Deal Desk Lens, the AI review agent: its review of a submitted version.
-// Deal Desk only, and only when the backend says it is on (Review.dealDeskLens).
+// Deal Desk only (Review.dealDeskLens).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authedGet } from "@api/http";
@@ -66,7 +66,12 @@ export interface DealReviewFinding {
   readonly helpful: boolean | null;
 }
 
+/** Why Deal Desk Lens isn't at work: an Admin turned it off, or this environment has none. */
+export type LensUnavailableReason = "OFF" | "NOT_SET_UP";
+
 export interface DealReview {
+  /** Set while it isn't at work; the rest is then the review made before, if any. */
+  readonly unavailable?: LensUnavailableReason;
   readonly status: DealReviewStatus;
   /** Out of 100; null until the rule checks have run. */
   readonly score: number | null;

@@ -28,6 +28,7 @@ import {
 } from "@features/sales/cado2/approvals/api/useDealReview";
 import { questionsText, reviewHeadline, reviewQuestions } from "@features/sales/cado2/approvals/model/dealReview";
 import DealReviewAtWork from "@features/sales/cado2/approvals/components/DealReviewAtWork";
+import LensUnavailable from "@features/sales/cado2/approvals/components/LensUnavailable";
 import NumberBadge from "@features/sales/cado2/approvals/components/NumberBadge";
 import { useCado2Toast } from "@features/sales/cado2/components/toast/toastContext";
 import { formatDateTime } from "@features/sales/cado2/quotes/form/draftForm";
@@ -89,6 +90,11 @@ export default function DealReviewPanel({
         ) : null}
       </Stack>
 
+      {r?.unavailable && !playing ? (
+        <LensUnavailable reason={r.unavailable}>
+          {r.status === "NONE" ? "This version hasn't been reviewed." : "This is the review made before."}
+        </LensUnavailable>
+      ) : null}
       {run.error ? <Alert severity="error">The review couldn&apos;t be started. Try again in a moment.</Alert> : null}
       {review.isPending ? (
         <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
@@ -142,7 +148,9 @@ function Result({
   const problem = r.lastRunFailed
     ? "The last run didn't finish, so this is the review before it."
     : r.status === "NONE"
-      ? "This version hasn't been reviewed."
+      ? r.unavailable
+        ? null // said already
+        : "This version hasn't been reviewed."
       : r.status === "FAILED"
         ? "The review stopped before it finished."
         : r.status === "PARTIAL"

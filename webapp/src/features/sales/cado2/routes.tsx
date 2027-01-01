@@ -35,6 +35,7 @@ import SupportPlansPage from "./admin/support-plans/pages/SupportPlansPage";
 import VolumeDiscountsPage from "./admin/volume-discounts/pages/VolumeDiscountsPage";
 import QuoteAccessPage from "./admin/quote-access/pages/QuoteAccessPage";
 import SalesforceSyncPage from "./admin/salesforce-sync/pages/SalesforceSyncPage";
+import DealDeskLensPage from "./admin/deal-desk-lens/pages/DealDeskLensPage";
 import EmailNotificationsPage from "./admin/email-notifications/pages/EmailNotificationsPage";
 import ApprovalRemindersPage from "./admin/approval-reminders/pages/ApprovalRemindersPage";
 import ApproversPage from "./admin/approvers/pages/ApproversPage";
@@ -115,6 +116,7 @@ export const cado2Routes = (
       <Route path="quote-access" element={<QuoteAccessPage />} />
       <Route path="salesforce-sync" element={<SalesforceSyncPage />} />
       <Route path="email-notifications" element={<EmailNotificationsPage />} />
+      <Route path="deal-desk-lens" element={<DealDeskLensPage />} />
       <Route path="quote-versions" element={<QuoteVersionsPage />} />
       <Route path="pricing-formulas" element={<PricingFormulasPage />} />
       <Route path="pricing-formulas/:productId" element={<PricingFormulaHistoryPage />} />

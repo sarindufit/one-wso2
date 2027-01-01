@@ -63,13 +63,14 @@ export const ADMIN_SECTION_GROUPS: readonly AdminSectionGroup[] = [
   },
   {
     // How the tool behaves: who may change others' quotes, and whether it
-    // writes to Salesforce or sends emails.
+    // writes to Salesforce, sends emails or has AI review quotes.
     label: "Settings",
     sections: [
       { id: "quote-access", label: "Quote Access" },
       { id: "salesforce-sync", label: "Salesforce Sync" },
       { id: "email-notifications", label: "Email Notifications" },
       { id: "quote-versions", label: "Quote Versions" },
+      { id: "deal-desk-lens", label: "Deal Desk Lens" },
     ],
   },
 ];

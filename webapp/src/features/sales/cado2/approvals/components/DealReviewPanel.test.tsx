@@ -82,6 +82,32 @@ describe("Deal Desk Lens tab", () => {
     expect(ai.getByText("Justification: A great relationship")).toBeInTheDocument();
   });
 
+  // D213: the tab stays while Deal Desk Lens is off.
+  it("says it is turned off, and keeps a review made before", () => {
+    review.data = make({ unavailable: "OFF", canRun: false });
+    const { unmount } = show();
+    expect(screen.getByText("Deal Desk Lens is turned off. This is the review made before.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Score 88 out of 100")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+    unmount();
+
+    review.data = make({ unavailable: "OFF", canRun: false, status: "NONE", score: null, findings: [], checks: [], finishedAt: null });
+    show();
+    expect(screen.getAllByText(/hasn't been reviewed/)).toHaveLength(1);
+    expect(screen.getByText("Deal Desk Lens is turned off. This version hasn't been reviewed.")).toBeInTheDocument();
+  });
+
+  it("says in the approval card when it is off or not set up", () => {
+    const none = { canRun: false, status: "NONE", score: null, findings: [] } as const;
+    review.data = make({ ...none, unavailable: "OFF" });
+    const { unmount } = render(<DealReviewLine quoteId={5} versionNumber={2} onOpen={vi.fn()} />);
+    expect(screen.getByText("Turned off")).toBeInTheDocument();
+    unmount();
+    review.data = make({ ...none, unavailable: "NOT_SET_UP" });
+    render(<DealReviewLine quoteId={5} versionNumber={2} onOpen={vi.fn()} />);
+    expect(screen.getByText("Not set up yet")).toBeInTheDocument();
+  });
+
   it("says only what couldn't be checked, never a list of what was", () => {
     show();
     expect(screen.getByText("Discount compared with past deals: Not enough similar deals: 2 found")).toBeInTheDocument();

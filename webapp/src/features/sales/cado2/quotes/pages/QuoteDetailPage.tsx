@@ -101,7 +101,7 @@ const TABS = ["Quote", "Approvals", "Versions", "History", "Deal Desk Lens"] as 
 /** Each tab is a route: /quotes/:quoteId/<segment>. */
 const TAB_SEGMENTS: readonly Cado2QuoteTab[] = ["quote", "approvals", "versions", "history", "lens"];
 const APPROVALS_TAB = 1;
-/** Deal Desk's only, and only while Deal Desk Lens is on; shown second. */
+/** Deal Desk's only; shown second. It says so itself while Deal Desk Lens is off (D213). */
 const LENS_TAB = 4;
 
 /**
@@ -277,7 +277,7 @@ export default function QuoteDetailPage(): JSX.Element {
     linkUsed || viewingOlder ? null : askedAction === "recall" && can("RECALL") ? "recall" : askedAction === "revise" && can("REVISE") ? "revise" : null;
   const dialog = dialogState ?? linkDialog;
   const counts = [null, null, q.versions.length, events.data ? events.data.length : null, null];
-  // Only Deal Desk is told that the lens is on. Anyone else with its address gets the quote.
+  // Only Deal Desk sees the lens. Anyone else with its address gets the quote.
   const lensOn = Boolean(review.data?.dealDeskLens);
   if (tab === LENS_TAB && !lensOn && (isDraft || !review.isPending)) return <Navigate to={cado2Paths.quote(quoteId, "quote", fromApprovals, shownParam)} replace />;
   const tabs = lensOn ? [0, LENS_TAB, 1, 2, 3] : [0, 1, 2, 3];
@@ -651,7 +651,7 @@ export default function QuoteDetailPage(): JSX.Element {
                     ) : null}
                     {decisionCard}
                     {decisionCard && !(approvedView && lens.notes.length === 0) ? <Divider /> : null}
-                    {/* Deal Desk Lens, the AI review agent, has a tab of its own (D211); absent while it is off. */}
+                    {/* Deal Desk Lens, the AI review agent, has a tab of its own (D211). */}
                     {lens.role === "DEAL_DESK" && lensOn ? (
                       <>
                         <DealReviewLine quoteId={q.id} versionNumber={v.versionNumber} onOpen={() => openTab(LENS_TAB)} />

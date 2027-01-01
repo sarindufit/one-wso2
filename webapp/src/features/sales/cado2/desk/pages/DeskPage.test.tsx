@@ -47,7 +47,6 @@ vi.mock("../api/useReturnsReports", () => ({
     return { ...reports, data: data && { ...data, shown: data.shown && (all.find((r) => r.quarter === quarter) ?? data.shown) } };
   },
   useRunReturnsReport: () => run,
-  useDeskLens: () => (reports.isError ? { data: undefined } : { data: { enabled: (reports.data as ReturnsReports).enabled } }),
 }));
 let q4Now: ReturnsReport = q4;
 vi.mock("./DeskBoardPage", () => ({ default: ({ tabs }: { tabs?: unknown }) => <div>The board{tabs as never}</div> }));
@@ -66,25 +65,35 @@ const list = () => within(screen.getByRole("navigation", { name: "Reports" }));
 describe("Deal Desk Lens's reports", () => {
   beforeEach(() => {
     q4Now = q4;
-    Object.assign(reports, { data: { enabled: true, reports: [q4, q3], shown: q3 }, error: null, isError: false });
+    Object.assign(reports, { data: { reports: [q4, q3], shown: q3 }, error: null, isError: false });
     Object.assign(run, { isPending: false, error: null });
     run.mutate.mockReset();
   });
 
-  it("is a tab beside the board, only where Deal Desk Lens is on", async () => {
+  it("is a tab beside the board", async () => {
     const user = userEvent.setup();
     asked.times = 0;
-    const { unmount } = show("/sales/quickquote/desk");
+    show("/sales/quickquote/desk");
     expect(screen.getByText("The board")).toBeInTheDocument();
     expect(asked.times).toBe(0); // the board loads no report
     await user.click(screen.getByRole("tab", { name: "Deal Desk Lens" }));
     expect(screen.getByRole("heading", { name: "Why quotes were returned" })).toBeInTheDocument();
-    unmount();
+  });
 
-    reports.data = { enabled: false, reports: [], shown: null };
-    show(); // its address leads to the board
-    expect(screen.getByText("The board")).toBeInTheDocument();
-    expect(screen.queryByRole("tab")).toBeNull();
+  // D213
+  it("keeps the earlier reports while Deal Desk Lens is off, with nothing to run", () => {
+    reports.data = { unavailable: "OFF", reports: [q4, q3], shown: q3 };
+    show();
+    expect(screen.getByText("Deal Desk Lens is turned off. No new reports are made. Earlier ones are below.")).toBeInTheDocument();
+    expect(screen.getByText("Discounts nobody explained.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Run the/ })).toBeNull();
+  });
+
+  it("says so when it isn't set up and there is no report", () => {
+    reports.data = { unavailable: "NOT_SET_UP", reports: [], shown: null };
+    show();
+    expect(screen.getByText("Deal Desk Lens isn't set up yet. Ask an Admin. No reports are made.")).toBeInTheDocument();
+    expect(screen.queryByText(/There is no report yet/)).toBeNull();
   });
 
   it("keeps the board when Deal Desk Lens can't be asked", () => {
@@ -142,7 +151,7 @@ describe("Deal Desk Lens's reports", () => {
 
   it("shows a running one at work, with nothing to run", () => {
     q4Now = { ...q4, status: "RUNNING", progress: [{ step: "RETURNED", text: "Finding the returned quotes", detail: "33 returns" }] };
-    reports.data = { enabled: true, reports: [q4Now, q3], shown: q3 };
+    reports.data = { reports: [q4Now, q3], shown: q3 };
     show("/sales/quickquote/desk/lens?quarter=2026-Q4");
     expect(screen.getByText("Approvers' reasons")).toBeInTheDocument();
     expect(screen.getByText(/You can leave this page/)).toBeInTheDocument();

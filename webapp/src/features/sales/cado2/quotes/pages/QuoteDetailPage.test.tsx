@@ -1194,7 +1194,7 @@ describe("QuoteDetailPage — lenses", () => {
     expect(screen.queryByRole("region", { name: "Your decision as CFO" })).toBeNull();
   });
 
-  // D211: the AI review has a tab of its own, for Deal Desk, only while it is on.
+  // D211: the AI review has a tab of its own, for Deal Desk.
   it("gives Deal Desk Lens a tab and one line in the approval card, and shows a finding's place in the quote", async () => {
     const user = userEvent.setup();
     const scroll = vi.fn();
@@ -1222,7 +1222,7 @@ describe("QuoteDetailPage — lenses", () => {
     }
   });
 
-  it("has no Deal Desk Lens tab while it is off, and sends its address to the quote", () => {
+  it("has no Deal Desk Lens tab for anyone else, and sends its address to the quote", () => {
     deskLens([]);
     showAt("/sales/quickquote/quotes/7/lens", { ...submitted.quote, actions: [] }, allMapped);
     expect(screen.queryByRole("tab", { name: "Deal Desk Lens" })).toBeNull();

@@ -23,6 +23,7 @@ import { httpRetry } from "@api/errors";
 import { cado2ServiceUrls } from "@config/apiConfig";
 import { useCado2Basis } from "@features/sales/cado2/api/cado2Basis";
 import { cado2Send } from "@features/sales/cado2/api/cado2Http";
+import type { LensUnavailableReason } from "@features/sales/cado2/approvals/api/useDealReview";
 import type { AtWorkStep } from "@features/sales/cado2/approvals/components/DealReviewAtWork";
 
 /** READY is final. Only a FAILED one can be run by hand. */
@@ -78,8 +79,8 @@ export interface ReturnsReport extends ReturnsReportItem {
 }
 
 export interface ReturnsReports {
-  /** Deal Desk Lens is switched on. */
-  readonly enabled: boolean;
+  /** Set while Deal Desk Lens isn't at work; the reports are then those made before. */
+  readonly unavailable?: LensUnavailableReason;
   /** The latest first. */
   readonly reports: readonly ReturnsReportItem[];
   /** The one asked for, else the latest that is ready. */
@@ -87,18 +88,6 @@ export interface ReturnsReports {
 }
 
 const POLL_MS = 2000;
-
-/** Whether Deal Desk Lens is on, for the board to show its tab. It loads no report. */
-export function useDeskLens() {
-  const { getToken, ready, key } = useCado2Basis();
-  return useQuery<{ readonly enabled: boolean }, Error>({
-    queryKey: key("desk", "lens"),
-    queryFn: async () => authedGet<{ readonly enabled: boolean }>(cado2ServiceUrls.deskLens, await getToken()),
-    enabled: ready,
-    staleTime: 5 * 60 * 1000,
-    retry: httpRetry,
-  });
-}
 
 export function useReturnsReports(quarter: string) {
   const { getToken, ready, key } = useCado2Basis();

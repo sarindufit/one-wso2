@@ -26,6 +26,7 @@ export type Cado2AdminSection =
   | "approval-slas"
   | "approval-reminders"
   | "approvers"
+  | "deal-desk-lens"
   | "email-notifications"
   | "quote-versions"
   | "legal-entities"

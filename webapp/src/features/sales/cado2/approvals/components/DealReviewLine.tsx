@@ -42,7 +42,11 @@ export default function DealReviewLine({
     : working
       ? "Reviewing now…"
       : r.score === null
-        ? "Not reviewed yet"
+        ? r.unavailable === "OFF"
+          ? "Turned off"
+          : r.unavailable
+            ? "Not set up yet"
+            : "Not reviewed yet"
         : r.findings.length
           ? `${count(r.findings.length, "point")}, ${count(questions, "question")}`
           : "Nothing to point out";

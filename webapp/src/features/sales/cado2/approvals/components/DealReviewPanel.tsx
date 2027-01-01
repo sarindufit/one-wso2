@@ -16,9 +16,11 @@
 
 import { useCallback, useState, type JSX, type ReactNode } from "react";
 import { Alert, Box, Button, Chip, CircularProgress, Collapse, IconButton, Link, Paper, Stack, TextField, Tooltip, Typography } from "@wso2/oxygen-ui";
-import { CheckIcon, CopyIcon, ThumbsDownIcon, ThumbsUpIcon } from "@wso2/oxygen-ui-icons-react";
+import { ThumbsDownIcon, ThumbsUpIcon } from "@wso2/oxygen-ui-icons-react";
 import {
+  reviewHasResult,
   reviewInProgress,
+  reviewIncomplete,
   useDealReview,
   useDealReviewFeedback,
   useRunDealReview,
@@ -26,9 +28,12 @@ import {
   type DealReviewFinding,
   type DealReviewStep,
 } from "@features/sales/cado2/approvals/api/useDealReview";
-import { questionsText, reviewHeadline, reviewQuestions } from "@features/sales/cado2/approvals/model/dealReview";
+import { findingCount } from "@features/sales/cado2/approvals/model/dealReview";
 import DealReviewAtWork from "@features/sales/cado2/approvals/components/DealReviewAtWork";
+import LensGuideDialog from "@features/sales/cado2/approvals/components/LensGuideDialog";
 import LensUnavailable from "@features/sales/cado2/approvals/components/LensUnavailable";
+import DraftReturnNote from "@features/sales/cado2/approvals/components/DraftReturnNote";
+import ReturnNoteCheck from "@features/sales/cado2/approvals/components/ReturnNoteCheck";
 import NumberBadge from "@features/sales/cado2/approvals/components/NumberBadge";
 import { useCado2Toast } from "@features/sales/cado2/components/toast/toastContext";
 import { formatDateTime } from "@features/sales/cado2/quotes/form/draftForm";
@@ -37,8 +42,8 @@ const NO_STEPS: readonly DealReviewStep[] = [];
 
 /**
  * Deal Desk Lens, the AI review agent, on the quote's own tab for Deal Desk:
- * at work while it runs, then a score, the reasons for every point lost, and
- * the questions to copy. It only informs: nothing here approves, returns or
+ * at work while it runs, then the findings, how the last return note was met,
+ * and a draft of the next one to copy. It only informs: nothing here approves, returns or
  * changes the quote.
  */
 export default function DealReviewPanel({
@@ -57,6 +62,7 @@ export default function DealReviewPanel({
   const inProgress = reviewInProgress(r);
   // Seen running, it plays to its end even when the review is ready sooner.
   const [playing, setPlaying] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   if (inProgress && !playing) setPlaying(true);
   const played = useCallback(() => setPlaying(false), []);
 
@@ -72,7 +78,16 @@ export default function DealReviewPanel({
           </Stack>
           <Typography variant="body2" color="text.secondary">
             AI review agent. It can be wrong: you decide.
+            {r?.guide ? (
+              <>
+                {" "}
+                <Link component="button" type="button" variant="body2" onClick={() => setGuideOpen(true)} sx={{ verticalAlign: "baseline" }}>
+                  What does it check?
+                </Link>
+              </>
+            ) : null}
           </Typography>
+          {r?.guide ? <LensGuideDialog guide={r.guide} open={guideOpen} onClose={() => setGuideOpen(false)} /> : null}
         </div>
         {r ? (
           <Stack direction="row" spacing={1.5} alignItems="center">
@@ -115,7 +130,7 @@ export default function DealReviewPanel({
       ) : null}
       {r && playing ? (
         <Card>
-          <DealReviewAtWork steps={r.progress ?? NO_STEPS} finished={!inProgress} onDone={played} />
+          <DealReviewAtWork steps={r.progress ?? NO_STEPS} finished={!inProgress} incomplete={reviewIncomplete(r)} onDone={played} />
         </Card>
       ) : r ? (
         <Result review={r} quoteId={quoteId} versionNumber={versionNumber} onShow={onShow} />
@@ -143,7 +158,7 @@ function Result({
   readonly versionNumber: number;
   readonly onShow: (target: string) => void;
 }): JSX.Element {
-  const questions = reviewQuestions(r.findings);
+  const incomplete = reviewIncomplete(r);
   const missed = r.checks.filter((c) => c.state === "NOT_CHECKED");
   const problem = r.lastRunFailed
     ? "The last run didn't finish, so this is the review before it."
@@ -159,95 +174,57 @@ function Result({
   return (
     <>
       {problem ? <Alert severity={r.status === "NONE" ? "info" : "warning"}>{problem}</Alert> : null}
-      {r.score !== null ? (
+      {reviewHasResult(r) ? (
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: { xs: "minmax(0,1fr)", md: questions.length ? "minmax(0,1.7fr) minmax(0,1fr)" : "minmax(0,1fr)" },
+            gridTemplateColumns: { xs: "minmax(0,1fr)", md: r.returnNote ? "minmax(0,1.7fr) minmax(0,1fr)" : "minmax(0,1fr)" },
             gap: 2.5,
             alignItems: "start",
           }}
         >
-          <Card label="Findings">
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Typography component="p" aria-label={`Score ${r.score} out of 100`} sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1 }}>
-                {r.score}
+          <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+            <Card label="Findings">
+              <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700 }}>
+                {r.findings.length ? findingCount(r.findings.length) : incomplete ? "The rule checks found nothing" : "Nothing to point out"}
               </Typography>
-              <div>
-                <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700, lineHeight: 1.35 }}>
-                  {reviewHeadline(r.findings)}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Score out of 100
-                </Typography>
-              </div>
-            </Stack>
-            {r.findings.length ? (
-              <Box component="ol" sx={{ listStyle: "none", m: 0, mt: 2, p: 0 }}>
-                {r.findings.map((f, i) => (
-                  <Finding key={f.key} number={i + 1} finding={f} quoteId={quoteId} versionNumber={versionNumber} onShow={onShow} />
-                ))}
-              </Box>
-            ) : null}
-            {missed.length ? (
-              <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  Couldn&apos;t be checked
-                </Typography>
-                {missed.map((c) => (
-                  <Typography key={c.check} variant="body2" color="text.secondary">
-                    {c.label}
-                    {c.note ? `: ${c.note}` : ""}
+              {r.findings.length ? (
+                <Box component="ol" sx={{ listStyle: "none", m: 0, mt: 2, p: 0 }}>
+                  {r.findings.map((f, i) => (
+                    <Finding key={f.key} number={i + 1} finding={f} quoteId={quoteId} versionNumber={versionNumber} onShow={onShow} />
+                  ))}
+                </Box>
+              ) : null}
+              {missed.length ? (
+                <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    Couldn&apos;t be checked
                   </Typography>
-                ))}
-              </Box>
+                  {missed.map((c) => (
+                    <Typography key={c.check} variant="body2" color="text.secondary">
+                      {c.label}
+                      {c.note ? `: ${c.note}` : ""}
+                    </Typography>
+                  ))}
+                </Box>
+              ) : null}
+            </Card>
+            {r.return ? (
+              <Card label="Return note">
+                <ReturnNoteCheck check={r.return} versionNumber={versionNumber} />
+              </Card>
             ) : null}
-          </Card>
-          {questions.length ? <Questions questions={questions} /> : null}
+          </Stack>
+          {r.returnNote ? (
+            <Box sx={{ position: { md: "sticky" }, top: { md: 16 }, minWidth: 0 }}>
+              <Card label="Draft return note">
+                <DraftReturnNote text={r.returnNote} />
+              </Card>
+            </Box>
+          ) : null}
         </Box>
       ) : null}
     </>
-  );
-}
-
-/** The account manager's questions on their own, to paste into an email or a chat. */
-function Questions({ questions }: { readonly questions: readonly { number: number; text: string }[] }): JSX.Element {
-  const [copied, setCopied] = useState<"" | "yes" | "failed">("");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(questionsText(questions));
-      setCopied("yes");
-      window.setTimeout(() => setCopied(""), 2000);
-    } catch {
-      setCopied("failed");
-    }
-  };
-  return (
-    <Box sx={{ position: { md: "sticky" }, top: { md: 16 } }}>
-      <Card label="Questions for the account manager">
-        <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700 }}>
-          Questions for the account manager
-        </Typography>
-        <Stack component="ul" spacing={1.5} sx={{ listStyle: "none", m: 0, my: 2, p: 0 }}>
-          {questions.map((q) => (
-            <Stack component="li" key={q.number} direction="row" spacing={1.5}>
-              <NumberBadge>{q.number}</NumberBadge>
-              <Typography variant="body2" sx={{ pt: 0.375, overflowWrap: "anywhere" }}>
-                {q.text}
-              </Typography>
-            </Stack>
-          ))}
-        </Stack>
-        <Button variant="contained" startIcon={copied === "yes" ? <CheckIcon size={16} /> : <CopyIcon size={16} />} onClick={() => void copy()}>
-          {copied === "yes" ? "Copied" : questions.length === 1 ? "Copy question" : "Copy all questions"}
-        </Button>
-        {copied === "failed" ? (
-          <Typography variant="body2" color="error" role="alert" sx={{ mt: 1 }}>
-            Couldn&apos;t copy. Select the questions and copy them.
-          </Typography>
-        ) : null}
-      </Card>
-    </Box>
   );
 }
 
@@ -289,11 +266,6 @@ function Finding({
               {f.title}
             </Typography>
           )}
-          {f.pointsLost ? (
-            <Typography variant="body2" aria-label={`${f.pointsLost} points lost`} sx={{ fontWeight: 700, color: "primary.main", whiteSpace: "nowrap" }}>
-              −{f.pointsLost}
-            </Typography>
-          ) : null}
         </Stack>
         {f.usual ? <UsualScale {...f.usual} /> : null}
         <Typography variant="body2" sx={{ mt: 0.5, maxWidth: "72ch", overflowWrap: "anywhere" }}>
@@ -351,7 +323,7 @@ function UsualScale({ low, high, discount }: { readonly low: number; readonly hi
   );
 }
 
-/** Thumbs up or down; a thumbs down may say why. It never changes the score. */
+/** Thumbs up or down; a thumbs down may say why. */
 function Feedback({
   finding: f,
   quoteId,

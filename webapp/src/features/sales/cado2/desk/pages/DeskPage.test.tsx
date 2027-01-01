@@ -153,7 +153,7 @@ describe("Deal Desk Lens's reports", () => {
     q4Now = { ...q4, status: "RUNNING", progress: [{ step: "RETURNED", text: "Finding the returned quotes", detail: "33 returns" }] };
     reports.data = { reports: [q4Now, q3], shown: q3 };
     show("/sales/quickquote/desk/lens?quarter=2026-Q4");
-    expect(screen.getByText("Approvers' reasons")).toBeInTheDocument();
+    expect(screen.getByText("Reading what approvers wrote")).toBeInTheDocument();
     expect(screen.getByText(/You can leave this page/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Run the/ })).toBeNull();
   });

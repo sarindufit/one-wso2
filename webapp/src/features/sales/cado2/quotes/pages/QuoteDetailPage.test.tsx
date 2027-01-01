@@ -66,9 +66,9 @@ const me = { data: { sub: "s", email: "approver@wso2.com", roles: [] as string[]
 // Deal Desk Lens: only asked for when `review` says it is on.
 const dealReview = {
   data: {
-    status: "DONE", score: 96, checksRan: 10, checksTotal: 10, checks: [], canRun: true, finishedAt: null,
+    status: "DONE", checks: [], canRun: true, finishedAt: null,
     findings: [{ key: "J.1", check: "DISCOUNT_JUSTIFICATION", source: "AI", status: "NEEDS_VERIFICATION", title: "No commercial reason", reason: "None is given.",
-      followUp: "Why 18%?", target: "justification", pointsLost: 4, evidence: [], helpful: null }],
+      target: "justification", evidence: [], helpful: null }],
   },
   error: null, isPending: false, refetch: vi.fn(),
 };

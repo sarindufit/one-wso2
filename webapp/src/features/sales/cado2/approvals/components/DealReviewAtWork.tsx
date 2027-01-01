@@ -25,15 +25,16 @@ export interface AtWorkStep {
   readonly detail: string;
 }
 type Place = string;
-/** What the agent works on, in the usual order: a step's code and its label. */
+/** The steps in order: a recorded step's code and its name in the list. */
 export type AtWorkPlaces = readonly (readonly [Place, string])[];
 const PLACES: AtWorkPlaces = [
-  ["QUOTE", "This quote"],
-  ["SALESFORCE", "Salesforce"],
-  ["SIMILAR", "Similar deals"],
-  ["TEXTS", "Justification and terms"],
-  ["CUSTOMER", "Customer history"],
-  ["RETURNS", "Earlier returns"],
+  ["QUOTE", "Reading the quote"],
+  ["SALESFORCE", "Comparing with Salesforce"],
+  ["SIMILAR", "Finding similar deals"],
+  ["TEXTS", "Reading the justification and terms"],
+  ["CUSTOMER", "Checking customer history"],
+  ["RETURNS", "Checking what was asked last time"],
+  ["SUMMARY", "Writing the summary"],
 ];
 
 /** How long each step stays lit: the rule checks take milliseconds. Shorter once the review is ready. */
@@ -44,13 +45,15 @@ const WRITING_MS = 700;
 const nothingLeft = () => {};
 
 /**
- * Deal Desk Lens at work: the step it is on, and a small list of what it
- * reads. It plays the steps the backend recorded, one after another, so a
- * place is ticked only if the agent really went there.
+ * Deal Desk Lens at work: every step in one list, from the start. It plays the
+ * steps the backend recorded, one after another, so a step is ticked only if
+ * it was really done. A later lookup of something already ticked shows in the
+ * headline: the list only moves forward.
  */
 export default function DealReviewAtWork({
   steps,
   finished = false,
+  incomplete = false,
   onDone = nothingLeft,
   places = PLACES,
   note = "You can keep working on the quote. The review carries on.",
@@ -59,6 +62,8 @@ export default function DealReviewAtWork({
   readonly steps: readonly AtWorkStep[];
   /** The review is ready: play what is left, then call onDone. */
   readonly finished?: boolean;
+  /** It ended without the AI, so a step that wasn't done was missed, not unneeded. */
+  readonly incomplete?: boolean;
   readonly onDone?: () => void;
   readonly places?: AtWorkPlaces;
   readonly note?: string;
@@ -90,10 +95,13 @@ export default function DealReviewAtWork({
   const now = steps[at];
   // Between lookups the AI is thinking, and nothing is being read.
   const thinking = !live && !writing && at >= 0 && at === last && restedAt === at && now?.step !== "TEXTS";
-  const active = thinking || writing ? null : (now?.step ?? null);
-  const headline = writing ? "Writing up what needs attention" : thinking ? "Weighing up what it found" : (now?.text ?? "Starting the review");
-  const seen = new Map(steps.slice(0, active && !live ? at : at + 1).map((s) => [s.step, s.detail]));
-  const state = (p: Place) => (p === active ? "active" : seen.has(p) ? "seen" : "idle");
+  const headline = writing ? "Writing the summary" : thinking ? "Weighing up what it found" : (now?.text ?? "Starting the review");
+  const shown = steps.slice(0, at + 1);
+  const reached = writing ? places.length - 1 : Math.max(-1, ...shown.map((s) => places.findIndex(([p]) => p === s.step)));
+  // A step's outcome shows once it is done, and a live one's as it comes.
+  const details = new Map((live || thinking || writing ? shown : shown.slice(0, -1)).map((s) => [s.step, s.detail]));
+  const done = new Set(shown.map((s) => s.step));
+  const state = (p: Place, i: number): State => (i === reached ? "active" : i < reached && done.has(p) ? "seen" : i < reached && writing ? "skipped" : "idle");
 
   return (
     <Box>
@@ -108,25 +116,40 @@ export default function DealReviewAtWork({
           </Typography>
         </div>
       </Stack>
-      <Box
-        component="ul"
-        sx={{ listStyle: "none", m: 0, mt: 2, p: 0, display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "repeat(2, minmax(0,1fr))" }, columnGap: 4, rowGap: 1 }}
-      >
-        {places.map(([p, label]) => {
-          const s = state(p);
+      <Box component="ol" sx={{ listStyle: "none", m: 0, mt: 2, p: 0 }}>
+        {places.map(([p, label], i) => {
+          const s = state(p, i);
           return (
             <Box
               component="li"
               key={p}
               data-state={s}
-              sx={{ display: "grid", gridTemplateColumns: "18px auto minmax(0,1fr)", gap: 1, alignItems: "center", color: s === "idle" ? "text.secondary" : "text.primary" }}
+              sx={{
+                position: "relative",
+                display: "grid",
+                gridTemplateColumns: { xs: "20px minmax(0,1fr)", sm: "20px minmax(0,1fr) auto" },
+                columnGap: 1.5,
+                alignItems: "center",
+                py: 0.875,
+                color: s === "idle" || s === "skipped" ? "text.secondary" : "text.primary",
+                // The line from the step before.
+                "&:not(:first-of-type)::before": {
+                  content: '""',
+                  position: "absolute",
+                  left: 9,
+                  top: -8,
+                  height: 16,
+                  width: 2,
+                  bgcolor: i <= reached ? "primary.main" : "divider",
+                },
+              }}
             >
               <Mark state={s} />
               <Typography variant="body2" component="span" sx={{ fontWeight: s === "active" ? 600 : 400 }}>
                 {label}
               </Typography>
-              <Typography variant="caption" component="span" color="text.secondary" sx={{ textAlign: "right" }}>
-                {seen.get(p) ?? ""}
+              <Typography variant="caption" component="span" color="text.secondary" sx={{ gridColumn: { xs: 2, sm: 3 }, textAlign: { sm: "right" } }}>
+                {s === "skipped" ? (incomplete ? "Not done" : "Not needed") : (details.get(p) ?? "")}
               </Typography>
             </Box>
           );
@@ -136,12 +159,12 @@ export default function DealReviewAtWork({
   );
 }
 
-type State = "active" | "seen" | "idle";
+type State = "active" | "seen" | "skipped" | "idle";
 
-/** A tick for what was read, a turning arc for what is being read, a dot for the rest. */
+/** A tick for a step that is done, a turning arc for the one it is on, a dot for the rest. */
 function Mark({ state }: { readonly state: State }): JSX.Element {
   return (
-    <Box component="span" aria-hidden sx={{ width: 18, height: 18, display: "grid", placeItems: "center", color: "primary.main" }}>
+    <Box component="span" aria-hidden sx={{ width: 20, height: 20, display: "grid", placeItems: "center", color: "primary.main" }}>
       {state === "seen" ? (
         <CheckIcon size={16} />
       ) : (

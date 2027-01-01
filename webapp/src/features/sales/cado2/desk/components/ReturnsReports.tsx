@@ -36,10 +36,10 @@ import {
 import { adviceText, periodLabel, quarterLabel, reportText, returns } from "../utils/returnsReport";
 
 const PLACES: AtWorkPlaces = [
-  ["RETURNED", "Returned quotes"],
-  ["REASONS", "Approvers' reasons"],
-  ["ISSUES", "Common issues"],
-  ["ADVICE", "Advice"],
+  ["RETURNED", "Finding the returned quotes"],
+  ["REASONS", "Reading what approvers wrote"],
+  ["ISSUES", "Looking for common issues"],
+  ["ADVICE", "Writing the summary and advice"],
 ];
 
 const STATUS: Record<ReturnsReportStatus, { label: string; color: string }> = {

@@ -17,10 +17,8 @@
 import type { JSX } from "react";
 import { ButtonBase, Stack, Typography } from "@wso2/oxygen-ui";
 import { ChevronRightIcon } from "@wso2/oxygen-ui-icons-react";
-import { reviewInProgress, useDealReview } from "@features/sales/cado2/approvals/api/useDealReview";
-import { reviewQuestions } from "@features/sales/cado2/approvals/model/dealReview";
-
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+import { reviewHasResult, reviewInProgress, reviewIncomplete, useDealReview } from "@features/sales/cado2/approvals/api/useDealReview";
+import { findingCount, openRequests } from "@features/sales/cado2/approvals/model/dealReview";
 
 /** Deal Desk Lens in Deal Desk's approval card: one line that opens its tab. */
 export default function DealReviewLine({
@@ -34,22 +32,23 @@ export default function DealReviewLine({
 }): JSX.Element {
   const { data: r, error } = useDealReview(quoteId, versionNumber);
   const working = reviewInProgress(r);
-  const questions = reviewQuestions(r?.findings ?? []).length;
+  const incomplete = reviewIncomplete(r);
+  const found = [r?.findings.length ? findingCount(r.findings.length) : "", openRequests(r?.return)].filter(Boolean).join(", ");
   const text = !r
     ? error
       ? "Couldn't be loaded"
       : "Loading…"
     : working
       ? "Reviewing now…"
-      : r.score === null
+      : !reviewHasResult(r)
         ? r.unavailable === "OFF"
           ? "Turned off"
           : r.unavailable
             ? "Not set up yet"
             : "Not reviewed yet"
-        : r.findings.length
-          ? `${count(r.findings.length, "point")}, ${count(questions, "question")}`
-          : "Nothing to point out";
+        : incomplete
+          ? `${r.status === "FAILED" ? "The review didn't finish" : "Only the rule checks ran"}${found ? `: ${found}` : ""}`
+          : found || "Nothing to point out";
   return (
     <ButtonBase onClick={onOpen} sx={{ width: "100%", px: 2, py: 1.5, justifyContent: "space-between", gap: 1, textAlign: "left", "&:hover": { bgcolor: "action.hover" } }}>
       <span>
@@ -62,7 +61,7 @@ export default function DealReviewLine({
       </span>
       <Stack component="span" direction="row" spacing={0.5} alignItems="center" sx={{ color: "primary.main", flexShrink: 0 }}>
         <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>
-          {working ? "Watch" : r && r.score !== null ? `${r.score} / 100` : "Open"}
+          {working ? "Watch" : "Open"}
         </Typography>
         <ChevronRightIcon size={16} aria-hidden />
       </Stack>

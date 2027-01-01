@@ -15,28 +15,17 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import type { DealReviewFinding } from "@features/sales/cado2/approvals/api/useDealReview";
-import { questionsText, reviewHeadline, reviewQuestions } from "./dealReview";
+import type { DealReviewReturn } from "@features/sales/cado2/approvals/api/useDealReview";
+import { openRequests } from "./dealReview";
 
-const f = (check: string, pointsLost: number, followUp = "") => ({ check, pointsLost, followUp }) as DealReviewFinding;
+describe("what the last return asked for", () => {
+  const back = (...outcomes: string[]) => ({ points: outcomes.map((outcome) => ({ outcome })) }) as unknown as DealReviewReturn;
 
-describe("Deal Desk Lens headline", () => {
-  it("names the topic that cost over half the points", () => {
-    expect(reviewHeadline([])).toBe("Nothing to point out");
-    expect(reviewHeadline([f("SHIP_TO", 8)])).toBe("1 point to look at, about the ship-to");
-    expect(reviewHeadline([f("DISCOUNT_OUTLIER", 10), f("DISCOUNT_JUSTIFICATION", 10), f("SHIP_TO", 8), f("SPECIAL_TERMS", 4)])).toBe(
-      "4 points to look at, mostly about the discount",
-    );
-    expect(reviewHeadline([f("SHIP_TO", 8), f("DISCOUNT_OUTLIER", 8)])).toBe("2 points to look at");
-    expect(reviewHeadline([f("A_NEW_CHECK", 8)])).toBe("1 point to look at");
-  });
-});
-
-describe("Deal Desk Lens questions", () => {
-  it("lists each question once, with its finding's number", () => {
-    const questions = reviewQuestions([f("A", 1, "Why?"), f("B", 1), f("C", 1, "Who?"), f("D", 1, " Why? ")]);
-    expect(questions).toEqual([{ number: 1, text: "Why?" }, { number: 3, text: "Who?" }]);
-    expect(questionsText(questions)).toBe("1. Why?\n2. Who?");
-    expect(questionsText([{ text: "Why?" }])).toBe("Why?");
+  it("counts what wasn't clearly done", () => {
+    expect(openRequests(back("ADDRESSED", "NOT_ADDRESSED", "UNSURE"))).toBe("2 of 3 requests still open");
+    expect(openRequests(back("UNSURE"))).toBe("1 of 1 request still open");
+    expect(openRequests(back("ADDRESSED"))).toBe("");
+    expect(openRequests(back())).toBe("");
+    expect(openRequests(null)).toBe("");
   });
 });

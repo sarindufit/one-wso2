@@ -20,6 +20,7 @@ import { httpRetry } from "@api/errors";
 import { cado2ServiceUrls } from "@config/apiConfig";
 import { useCado2Basis } from "@features/sales/cado2/api/cado2Basis";
 import { cado2Send } from "@features/sales/cado2/api/cado2Http";
+import { dealReviewKey } from "@features/sales/cado2/approvals/api/useDealReview";
 
 /** The Deal Desk Lens switch (D213) and who last changed it. */
 export interface DealDeskLensSetting {
@@ -51,7 +52,7 @@ export function useSaveDealDeskLensSetting() {
     onSuccess: (saved) => {
       queryClient.setQueryData(key(DOMAIN), saved);
       // Both tabs say whether it is on.
-      void queryClient.invalidateQueries({ queryKey: key("quotes", "deal-review") });
+      void queryClient.invalidateQueries({ queryKey: dealReviewKey(key) });
       void queryClient.invalidateQueries({ queryKey: key("desk", "returns-reports") });
     },
   });

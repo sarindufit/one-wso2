@@ -59,6 +59,7 @@ import { decisionNote, renewalStartPoints } from "@features/sales/cado2/approval
 import ReviewNotes from "@features/sales/cado2/approvals/components/ReviewNotes";
 import DealReviewLine from "@features/sales/cado2/approvals/components/DealReviewLine";
 import DealReviewPanel from "@features/sales/cado2/approvals/components/DealReviewPanel";
+import LensBoundary from "@features/sales/cado2/approvals/components/LensBoundary";
 import DecisionCard from "@features/sales/cado2/approvals/components/DecisionCard";
 import YoursToWrite from "@features/sales/cado2/approvals/components/YoursToWrite";
 import OnBehalfPanel from "@features/sales/cado2/approvals/components/OnBehalfPanel";
@@ -126,7 +127,9 @@ const noteTint = (theme: Theme) => {
 
 /** Takes the reader to a finding's place in the quote, and marks it for a moment. A folded part shows its nearest visible parent. */
 const showPlace = (target: string) => {
-  let el = document.querySelector<HTMLElement>(`[data-note-target~="${target}"]`);
+  // Compared as text: an odd target finds nothing, where a selector would throw.
+  let el: HTMLElement | null =
+    [...document.querySelectorAll<HTMLElement>("[data-note-target]")].find((e) => e.dataset.noteTarget?.split(" ").includes(target)) ?? null;
   while (el && el.getClientRects().length === 0) el = el.parentElement;
   if (!el) return;
   const place = el;
@@ -654,7 +657,9 @@ export default function QuoteDetailPage(): JSX.Element {
                     {/* Deal Desk Lens, the AI review agent, has a tab of its own (D211). */}
                     {lens.role === "DEAL_DESK" && lensOn ? (
                       <>
-                        <DealReviewLine quoteId={q.id} versionNumber={v.versionNumber} onOpen={() => openTab(LENS_TAB)} />
+                        <LensBoundary key={v.versionNumber}>
+                          <DealReviewLine quoteId={q.id} versionNumber={v.versionNumber} onOpen={() => openTab(LENS_TAB)} />
+                        </LensBoundary>
                         <Divider />
                       </>
                     ) : null}
@@ -710,15 +715,16 @@ export default function QuoteDetailPage(): JSX.Element {
         {tab === 2 ? <VersionsTab quote={q} currency={v.currencyIsoCode ?? ""} /> : null}
         {tab === 3 ? <HistoryTab quoteId={q.id} /> : null}
         {tab === LENS_TAB && lensOn ? (
-          <DealReviewPanel
-            key={v.versionNumber}
-            quoteId={q.id}
-            versionNumber={v.versionNumber}
-            onShow={(target) => {
-              placePending.current = target;
-              openTab(0);
-            }}
-          />
+          <LensBoundary key={v.versionNumber}>
+            <DealReviewPanel
+              quoteId={q.id}
+              versionNumber={v.versionNumber}
+              onShow={(target) => {
+                placePending.current = target;
+                openTab(0);
+              }}
+            />
+          </LensBoundary>
         ) : null}
       </Box>
 

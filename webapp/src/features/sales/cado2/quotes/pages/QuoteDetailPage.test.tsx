@@ -1222,6 +1222,29 @@ describe("QuoteDetailPage — lenses", () => {
     }
   });
 
+  it("keeps the quote and Approve when Deal Desk Lens crashes, on both its places", async () => {
+    const user = userEvent.setup();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const good = dealReview.data;
+    try {
+      dealReview.data = { ...good, findings: null as never };
+      workflow.data = { status: "IN_PROGRESS", createdAt: "2026-10-06T09:00:00Z", completedAt: null, steps: [step("DEAL_DESK", 11, { status: "PENDING", canAct: true })] };
+      deskLens([]);
+      review.data = { ...(review.data as Review), dealDeskLens: true };
+      show({ ...submitted.quote, actions: [] }, allMapped);
+      expect(screen.getByText(/Deal Desk Lens couldn't be shown/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Approve/ })).toBeEnabled();
+
+      await user.click(screen.getByRole("tab", { name: "Deal Desk Lens" }));
+      expect(screen.getByText(/Deal Desk Lens couldn't be shown/)).toBeInTheDocument();
+      await user.click(screen.getByRole("tab", { name: "Quote" }));
+      expect(screen.getByRole("button", { name: /Approve/ })).toBeEnabled();
+    } finally {
+      dealReview.data = good;
+      logged.mockRestore();
+    }
+  });
+
   it("has no Deal Desk Lens tab for anyone else, and sends its address to the quote", () => {
     deskLens([]);
     showAt("/sales/quickquote/quotes/7/lens", { ...submitted.quote, actions: [] }, allMapped);

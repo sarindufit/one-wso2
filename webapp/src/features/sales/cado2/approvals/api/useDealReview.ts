@@ -21,7 +21,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authedGet } from "@api/http";
 import { httpRetry } from "@api/errors";
 import { cado2ServiceUrls } from "@config/apiConfig";
-import { useCado2Basis } from "@features/sales/cado2/api/cado2Basis";
+import { useCado2Basis, type Cado2Key } from "@features/sales/cado2/api/cado2Basis";
 import { cado2Send } from "@features/sales/cado2/api/cado2Http";
 
 /** NONE: never reviewed. PARTIAL: only the rule checks finished. FAILED: it stopped part-way. */
@@ -125,10 +125,19 @@ export const reviewHasResult = (r: DealReview) => r.status === "DONE" || r.statu
 
 const POLL_MS = 1000;
 
+/**
+ * Kept apart from QuickQuote's own keys: saving the special terms refreshes
+ * all of those and waits for them, and must not wait for Deal Desk Lens.
+ */
+export const dealReviewKey = (key: (...parts: readonly unknown[]) => Cado2Key, ...version: readonly number[]): Cado2Key => [
+  "deal-desk-lens",
+  ...key("deal-review", ...version),
+];
+
 export function useDealReview(quoteId: number, version: number) {
   const { getToken, ready, key } = useCado2Basis();
   return useQuery<DealReview, Error>({
-    queryKey: key("quotes", "deal-review", quoteId, version),
+    queryKey: dealReviewKey(key, quoteId, version),
     queryFn: async () => authedGet<DealReview>(cado2ServiceUrls.dealReview(quoteId, version), await getToken()),
     enabled: ready,
     staleTime: 0,
@@ -143,7 +152,7 @@ export function useRunDealReview(quoteId: number, version: number) {
   const queryClient = useQueryClient();
   return useMutation<DealReview, Error, void>({
     mutationFn: async () => cado2Send<DealReview>("POST", cado2ServiceUrls.dealReviewRun(quoteId, version), await getToken(), {}),
-    onSuccess: (r) => queryClient.setQueryData(key("quotes", "deal-review", quoteId, version), r),
+    onSuccess: (r) => queryClient.setQueryData(dealReviewKey(key, quoteId, version), r),
   });
 }
 
@@ -153,7 +162,7 @@ export function useDealReviewFeedback(quoteId: number, version: number) {
   return useMutation<unknown, Error, { findingKey: string; helpful: boolean; comment?: string }>({
     mutationFn: async (body) => cado2Send<unknown>("POST", cado2ServiceUrls.dealReviewFeedback(quoteId, version), await getToken(), body),
     onSuccess: (_, { findingKey, helpful }) =>
-      queryClient.setQueryData<DealReview>(key("quotes", "deal-review", quoteId, version), (r) =>
+      queryClient.setQueryData<DealReview>(dealReviewKey(key, quoteId, version), (r) =>
         r ? { ...r, findings: r.findings.map((f) => (f.key === findingKey ? { ...f, helpful } : f)) } : r,
       ),
   });
